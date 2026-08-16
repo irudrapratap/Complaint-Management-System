@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en" class="transition-colors duration-300">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complaint Management System - College Complaint System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+                    colors: {
+                        primary: { 50: '#f0fdfa', 100: '#ccfbf1', 500: '#14b8a6', 600: '#0d9488', 700: '#0f766e', 900: '#134e4a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        /* Glassmorphism Utilities */
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .dark .glass {
+            background: rgba(15, 23, 42, 0.7);
+        }
+
+        /* Animations */
+        @keyframes slideIn {
+            from { transform: translateY(10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-enter { animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        
+        @keyframes sparkle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); color: #8b5cf6; }
+        }
+        .ai-sparkle:hover i { animation: sparkle 1s infinite; }
+
+        .typing-loader {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Custom Scrollbar for Kanban */
+        .kanban-col::-webkit-scrollbar { width: 4px; }
+        .kanban-col::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .kanban-col::-webkit-scrollbar-thumb { background: #334155; }
+
+        /* Background Slideshow Animation */
+        .slideshow {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+        .slideshow li {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0;
+            z-index: 0;
+            animation: imageAnimation 24s linear infinite;
+        }
+        .slideshow li:nth-child(1) { background-image: url('https://images.unsplash.com/photo-1562774053-701939374585?ixlib=rb-4.0.3&auto=format&fit=crop&w=2086&q=80'); animation-delay: 0s; }
+        .slideshow li:nth-child(2) { background-image: url('https://images.unsplash.com/photo-1523050854058-8df90110c9f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80'); animation-delay: 6s; }
+        .slideshow li:nth-child(3) { background-image: url('https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80'); animation-delay: 12s; }
+        .slideshow li:nth-child(4) { background-image: url('https://images.unsplash.com/photo-1592280771190-3e2e4d571952?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80'); animation-delay: 18s; }
+
+        @keyframes imageAnimation { 
+            0% { opacity: 0; animation-timing-function: ease-in; }
+            4% { opacity: 1; animation-timing-function: ease-out; }
+            25% { opacity: 1; }
+            29% { opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        /* Print Styles */
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 20px; background: white; color: black; }
+            .no-print { display: none !important; }
+        }
+        
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-300">
+
+    <!-- App Root -->
+    <div id="app" class="min-h-screen flex flex-col"></div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm transition-opacity">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md p-6 border border-slate-200 dark:border-slate-800 animate-enter">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-lg font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-slate-500"></i> Settings
+                </h3>
+                <button onclick="toggleSettings()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-6">
+                <!-- API Key Section -->
+                <div class="space-y-2">
+                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Gemini API Key</label>
+                    <div class="relative">
+                        <input type="password" id="user-api-key" placeholder="Paste your API key here" 
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none text-sm transition-all">
+                        <i data-lucide="key" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Required for AI features. Stored locally.</p>
+                </div>
+
+                <!-- Danger Zone -->
+                <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <label class="text-sm font-semibold text-red-600 mb-2 block">Danger Zone</label>
+                    <button onclick="resetData()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/50 rounded-xl hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors text-sm font-medium">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> Reset All Data
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 mt-8">
+                <button onclick="toggleSettings()" class="px-4 py-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-sm font-medium transition-colors">Cancel</button>
+                <button onclick="saveSettings()" class="px-6 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-lg text-sm font-medium hover:opacity-90 transition-opacity shadow-lg shadow-slate-200 dark:shadow-none">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Printable Area (Hidden normally) -->
+    <div id="print-area" class="hidden"></div>
+
+    <script>
+        // --- Gemini API Logic ---
+        const apiKey = ""; 
+        
+        function getApiKey() { return localStorage.getItem('gemini_api_key') || apiKey; }
+
+        async function callGemini(prompt, systemInstruction = "") {
+            const key = getApiKey();
+            if (!key) { toggleSettings(); throw new Error("API Key missing"); }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${key}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: { parts: [{ text: systemInstruction }] }
+            };
+
+            try {
+                const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`API Error: ${response.status}`);
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text;
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                showToast("AI Request Failed", "error");
+                throw error;
+            }
+        }
+
+        // --- AI Actions ---
+        async function polishDescription() {
+            const textarea = document.querySelector('textarea[name="description"]');
+            const btn = document.getElementById('btn-polish');
+            if (!textarea.value.trim()) return showToast("Enter text to polish", "error");
+
+            setLoading(btn, true, 'Polishing...');
+            try {
+                const text = await callGemini(`Rewrite this college complaint to be professional, polite, and clear. Retain facts: "${textarea.value}"`, "Professional Academic Editor");
+                textarea.value = text;
+                showToast("Text polished ✨");
+            } catch (e) {} 
+            finally { setLoading(btn, false, '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i> Polish'); lucide.createIcons(); }
+        }
+
+        async function analyzeComplaint(id) {
+            const c = state.complaints.find(x => x.id === id);
+            const btn = document.getElementById('btn-analyze');
+            setLoading(btn, true, 'Analyzing...');
+            try {
+                const text = await callGemini(`Analyze this college complaint:\nTitle: ${c.title}\nDesc: ${c.description}\n\n1. Summary (1 sentence)\n2. Sentiment\n3. Suggested Priority & Department`, "University Administrator");
+                document.getElementById('ai-analysis-result').innerHTML = marked.parse(text);
+                document.getElementById('ai-analysis-result').classList.remove('hidden');
+                showToast("Analysis complete ✨");
+            } catch (e) {} 
+            finally { setLoading(btn, false, '<i data-lucide="brain-circuit" class="w-3.5 h-3.5 text-purple-500"></i> Analyze'); lucide.createIcons(); }
+        }
+
+        async function generateResponse(id) {
+            const c = state.complaints.find(x => x.id === id);
+            const btn = document.getElementById('btn-draft-reply');
+            setLoading(btn, true, 'Drafting...');
+            try {
+                const text = await callGemini(`Draft a professional response from the college administration regarding: "${c.description}". Be empathetic and formal.`, "University Admin");
+                document.getElementById('remarkInput').value = text.replace(/"/g, '');
+                showToast("Draft ready ✨");
+            } catch (e) {} 
+            finally { setLoading(btn, false, '<i data-lucide="wand-2" class="w-3.5 h-3.5 text-indigo-500"></i> Draft'); lucide.createIcons(); }
+        }
+
+        // --- Core App Logic ---
+        const CONSTANTS = {
+            CATEGORIES: ['Academic', 'Hostel', 'Examinations', 'Library', 'Canteen', 'Infrastructure', 'Ragging/Discipline', 'Other'],
+            PRIORITIES: ['Low', 'Medium', 'High', 'Critical'],
+            STATUSES: ['Pending', 'In Progress', 'Resolved', 'Closed'],
+            DEPARTMENTS: ['IT Cell', 'Estate Office', 'Exam Cell', 'Student Welfare', 'Library Admin', 'Hostel Warden', 'General Admin']
+        };
+
+        const FAQS = [
+            { q: "How do I access the college WiFi?", a: "Use your Roll Number as the username and your Date of Birth (DDMMYYYY) as the password." },
+            { q: "Library opening hours?", a: "Weekdays: 8:00 AM - 8:00 PM. Weekends: 9:00 AM - 5:00 PM. Closed on public holidays." },
+            { q: "Hostel leave application process?", a: "Submit Form H-12 to your warden at least 24 hours in advance. Parents must approve via the parent portal." },
+            { q: "How to report lost ID card?", a: "Immediately report to the Security Office (Block A) and pay the replacement fee at the Accounts section." }
+        ];
+
+        const INITIAL_COMPLAINTS = [
+            { id: 'CMP-2401', title: 'Projector malfunction in Room 302', description: 'The projector in the main lecture hall (Room 302) keeps flickering, disrupting CS lectures.', category: 'Infrastructure', priority: 'High', status: 'In Progress', submittedBy: 'Rahul Verma (Student)', submittedAt: '2023-10-25T09:00:00.000Z', remarks: [{ by: 'Admin', text: 'IT maintenance notified.', at: '2023-10-25T10:30:00.000Z' }], assignedTo: 'IT Cell' },
+            { id: 'CMP-2402', title: 'Mess food quality issue', description: 'Lunch served on Monday was cold and unhygienic. Requesting inspection of Boys Hostel Mess.', category: 'Canteen', priority: 'Medium', status: 'Pending', submittedBy: 'Amit Kumar (Student)', submittedAt: '2023-10-26T14:15:00.000Z', remarks: [], assignedTo: 'Hostel Warden' },
+            { id: 'CMP-2403', title: 'Semester 4 Result Discrepancy', description: 'My marks for Data Structures are missing in the online portal despite attending the exam.', category: 'Examinations', priority: 'Critical', status: 'Resolved', submittedBy: 'Priya Singh (Student)', submittedAt: '2023-10-20T09:00:00.000Z', rating: 5, remarks: [{by: 'Admin', text: 'Rectified with Exam Cell.', at: '2023-10-22T09:00:00.000Z'}], assignedTo: 'Exam Cell' }
+        ];
+
+        const state = {
+            user: null,
+            view: 'login', // login, dashboard, complaints, new, knowledge-base
+            viewMode: 'list', // list, board
+            loginStep: 'select', // 'select', 'employee', 'admin'
+            sidebarOpen: false,
+            darkMode: localStorage.getItem('cms_theme') === 'dark',
+            complaints: JSON.parse(localStorage.getItem('cms_complaints')) || INITIAL_COMPLAINTS,
+            selectedComplaint: null,
+            sort: { field: 'submittedAt', direction: 'desc' },
+            filterCategory: 'All',
+            notifications: [],
+            showNotifications: false
+        };
+
+        // --- Helper Functions ---
+        function saveData() { localStorage.setItem('cms_complaints', JSON.stringify(state.complaints)); }
+        
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            localStorage.setItem('cms_theme', state.darkMode ? 'dark' : 'light');
+            render();
+        }
+
+        function toggleSettings() {
+            const el = document.getElementById('settings-modal');
+            const input = document.getElementById('user-api-key');
+            if (el.classList.contains('hidden')) {
+                input.value = localStorage.getItem('gemini_api_key') || '';
+                el.classList.remove('hidden');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('user-api-key').value.trim();
+            if (key) localStorage.setItem('gemini_api_key', key);
+            else localStorage.removeItem('gemini_api_key');
+            toggleSettings();
+            showToast('Settings saved');
+        }
+
+        function resetData() {
+            if(confirm('Are you sure? This will delete all local data.')) {
+                localStorage.removeItem('cms_complaints');
+                state.complaints = INITIAL_COMPLAINTS;
+                saveData();
+                toggleSettings();
+                render();
+                showToast('Data reset to defaults');
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = type === 'success' ? 'bg-emerald-500' : (type === 'error' ? 'bg-rose-500' : 'bg-blue-500');
+            el.className = `${colors} text-white px-4 py-3 rounded-xl shadow-lg shadow-black/5 font-medium text-sm toast-enter flex items-center gap-3 backdrop-blur-md bg-opacity-95`;
+            el.innerHTML = `<i data-lucide="${type === 'success'?'check-circle':'alert-circle'}" class="w-4 h-4"></i> ${msg}`;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => el.remove(), 3000);
+        }
+
+        function setLoading(el, isLoading, content) {
+            el.disabled = isLoading;
+            el.innerHTML = isLoading ? `<span class="typing-loader mr-2"></span> Processing` : content;
+        }
+
+        function addNotification(msg) {
+            state.notifications.unshift({ id: Date.now(), text: msg, read: false, time: new Date() });
+            if (state.notifications.length > 10) state.notifications.pop(); // keep last 10
+        }
+
+        function toggleNotifications() {
+            state.showNotifications = !state.showNotifications;
+            render();
+        }
+
+        function deleteComplaint(id) {
+            if(confirm('Are you sure you want to delete this complaint? This action cannot be undone.')) {
+                state.complaints = state.complaints.filter(c => c.id !== id);
+                saveData();
+                addNotification(`Complaint ${id} was deleted by Admin`);
+                if(state.selectedComplaint && state.selectedComplaint.id === id) {
+                    closeModal();
+                } else {
+                    render();
+                }
+                showToast('Complaint deleted successfully');
+            }
+        }
+
+        // --- Render System ---
+        function render() {
+            if (state.darkMode) document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+
+            const app = document.getElementById('app');
+            app.innerHTML = !state.user ? renderLogin() : renderAppLayout();
+            
+            lucide.createIcons();
+            
+            // Re-attach search input listener if needed
+            if(document.getElementById('searchInput')) {
+                document.getElementById('searchInput').value = ''; 
+            }
+        }
+
+        function renderLogin() {
+            const isSelect = state.loginStep === 'select';
+            const isEmployee = state.loginStep === 'employee';
+            
+            const loginContent = isSelect ? `
+                <div class="mb-8">
+                    <div class="w-12 h-12 bg-gradient-to-tr from-primary-600 to-primary-400 rounded-xl flex items-center justify-center text-white mb-4 shadow-lg shadow-primary-500/30">
+                        <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                    </div>
+                    <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">Complaint Management System</h1>
+                    <p class="text-slate-500 dark:text-slate-400">Select your role to continue.</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <button onclick="setLoginStep('employee')" class="w-full flex items-center p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-primary-500 dark:hover:border-primary-500 bg-white dark:bg-slate-950/50 hover:bg-primary-50 dark:hover:bg-primary-900/10 transition-all group">
+                        <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover:bg-primary-500 group-hover:text-white transition-colors">
+                            <i data-lucide="user" class="w-5 h-5"></i>
+                        </div>
+                        <div class="ml-4 text-left">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Student/Staff Portal</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-500">Submit complaints & track status</div>
+                        </div>
+                        <i data-lucide="arrow-right" class="ml-auto w-5 h-5 text-slate-300 group-hover:text-primary-500 transition-colors"></i>
+                    </button>
+                    
+                    <button onclick="setLoginStep('admin')" class="w-full flex items-center p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 bg-white dark:bg-slate-950/50 hover:bg-indigo-50 dark:hover:bg-indigo-900/10 transition-all group">
+                        <div class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 group-hover:bg-indigo-500 group-hover:text-white transition-colors">
+                            <i data-lucide="school" class="w-5 h-5"></i>
+                        </div>
+                        <div class="ml-4 text-left">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Admin Office</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-500">Manage issues & analytics</div>
+                        </div>
+                        <i data-lucide="arrow-right" class="ml-auto w-5 h-5 text-slate-300 group-hover:text-indigo-500 transition-colors"></i>
+                    </button>
+                </div>
+            ` : `
+                <div class="mb-8 animate-enter">
+                    <button onclick="setLoginStep('select')" class="flex items-center gap-2 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 mb-6 transition-colors">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to selection
+                    </button>
+                    <div class="w-12 h-12 bg-gradient-to-tr ${isEmployee ? 'from-primary-600 to-primary-400 shadow-primary-500/30' : 'from-indigo-600 to-indigo-400 shadow-indigo-500/30'} rounded-xl flex items-center justify-center text-white mb-4 shadow-lg">
+                        <i data-lucide="${isEmployee ? 'user' : 'school'}" class="w-6 h-6"></i>
+                    </div>
+                    <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-2">${isEmployee ? 'Student Login' : 'Admin Login'}</h1>
+                    <p class="text-slate-500 dark:text-slate-400">Enter your credentials to access the ${isEmployee ? 'portal' : 'dashboard'}.</p>
+                </div>
+
+                <form onsubmit="event.preventDefault(); login('${isEmployee ? 'employee' : 'admin'}')" class="space-y-4 animate-enter">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">${isEmployee ? 'Student ID / Email' : 'Admin ID / Email'}</label>
+                        <input type="text" value="${isEmployee ? 'student@college.edu' : 'admin@college.edu'}" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 ${isEmployee ? 'focus:ring-primary-500' : 'focus:ring-indigo-500'} outline-none transition-all dark:text-white" placeholder="Enter ID">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+                        <input type="password" value="password" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 ${isEmployee ? 'focus:ring-primary-500' : 'focus:ring-indigo-500'} outline-none transition-all dark:text-white" placeholder="••••••••">
+                    </div>
+                    <div class="flex items-center justify-between text-sm">
+                        <label class="flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-400">
+                            <input type="checkbox" class="rounded border-slate-300 text-primary-600 focus:ring-primary-500"> Remember me
+                        </label>
+                        <a href="#" class="${isEmployee ? 'text-primary-600' : 'text-indigo-600'} hover:underline font-medium">Forgot Password?</a>
+                    </div>
+                    <button type="submit" class="w-full py-3.5 ${isEmployee ? 'bg-primary-600 hover:bg-primary-700 shadow-primary-500/20' : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/20'} text-white rounded-xl font-bold shadow-lg transition-all transform active:scale-95">
+                        Sign In
+                    </button>
+                </form>
+            `;
+
+            return `
+                <div class="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+                    <!-- Background Image Slideshow -->
+                    <ul class="slideshow">
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                        <li></li>
+                    </ul>
+                    <div class="absolute inset-0 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-sm z-0"></div>
+
+                    <!-- Background blobs -->
+                    <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-500/20 rounded-full blur-[100px] pointer-events-none z-0"></div>
+                    <div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/20 rounded-full blur-[100px] pointer-events-none z-0"></div>
+
+                    <button onclick="toggleTheme()" class="absolute top-6 right-6 p-3 rounded-full glass hover:bg-white/50 dark:hover:bg-slate-800/50 transition-all text-slate-600 dark:text-slate-300 z-20">
+                        <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" class="w-5 h-5"></i>
+                    </button>
+
+                    <div class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 dark:border-slate-800 w-full max-w-md overflow-hidden animate-enter relative z-10">
+                        <div class="p-8 md:p-10">
+                            ${loginContent}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderAppLayout() {
+            return `
+                <div class="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950 relative">
+                    <!-- Subtle background texture -->
+                    <div class="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.05]" style="background-image: url('https://www.transparenttextures.com/patterns/cubes.png');"></div>
+
+                    <!-- Sidebar -->
+                    <aside class="w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transition-transform duration-300 fixed md:relative h-full ${state.sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}">
+                        <div class="p-6 flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white shadow-lg shadow-primary-500/30">
+                                <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                            </div>
+                            <span class="font-bold text-lg text-slate-800 dark:text-white tracking-tight">Complaint Management System</span>
+                        </div>
+
+                        <div class="px-4 py-2 space-y-1">
+                            ${navBtn('dashboard', 'layout-dashboard', 'Dashboard')}
+                            ${navBtn('complaints', 'ticket', state.user.role === 'admin' ? 'All Complaints' : 'My Complaints')}
+                            ${state.user.role === 'employee' ? navBtn('new', 'plus-circle', 'File Complaint') : ''}
+                            ${navBtn('knowledge-base', 'book-open', 'Help Center')}
+                        </div>
+
+                        <div class="mt-auto p-4 border-t border-slate-100 dark:border-slate-800">
+                            <button onclick="toggleSettings()" class="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl transition-colors mb-2">
+                                <i data-lucide="settings" class="w-4 h-4"></i> Settings
+                            </button>
+                            <div class="flex items-center gap-3 px-4 py-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+                                    ${state.user.name.charAt(0)}
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-sm font-bold text-slate-800 dark:text-white truncate">${state.user.name}</div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400 capitalize">${state.user.role}</div>
+                                </div>
+                                <button onclick="logout()" class="text-slate-400 hover:text-red-500 transition-colors"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <!-- Overlay for mobile -->
+                    ${state.sidebarOpen ? `<div onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-10 md:hidden backdrop-blur-sm"></div>` : ''}
+
+                    <!-- Main Content -->
+                    <main class="flex-1 flex flex-col min-w-0 relative">
+                        <header class="h-16 px-6 md:px-8 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md flex items-center justify-between sticky top-0 z-10">
+                            <div class="flex items-center gap-4">
+                                <button onclick="toggleSidebar()" class="md:hidden text-slate-500"><i data-lucide="menu"></i></button>
+                                <h2 class="text-lg font-bold text-slate-800 dark:text-white">
+                                    ${getPageTitle()}
+                                </h2>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="relative">
+                                    <button onclick="toggleNotifications()" class="p-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors relative">
+                                        <i data-lucide="bell" class="w-5 h-5"></i>
+                                        ${state.notifications.some(n => !n.read) ? `<span class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>` : ''}
+                                    </button>
+                                    ${state.showNotifications ? `
+                                        <div class="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 overflow-hidden animate-enter">
+                                            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                                                <h4 class="font-bold text-sm text-slate-800 dark:text-white">Notifications</h4>
+                                                <button onclick="state.notifications = []; render()" class="text-xs text-primary-600 hover:text-primary-700">Clear All</button>
+                                            </div>
+                                            <div class="max-h-64 overflow-y-auto">
+                                                ${state.notifications.length === 0 ? `<div class="p-4 text-center text-xs text-slate-400">No new notifications</div>` : 
+                                                state.notifications.map(n => `
+                                                    <div class="p-3 border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                                        <p class="text-xs text-slate-700 dark:text-slate-300">${n.text}</p>
+                                                        <p class="text-[10px] text-slate-400 mt-1">${n.time.toLocaleTimeString()}</p>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                                <button onclick="toggleTheme()" class="p-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors">
+                                    <i data-lucide="${state.darkMode ? 'sun' : 'moon'}" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </header>
+
+                        <div class="flex-1 overflow-y-auto p-6 md:p-8 scrollbar-hide">
+                            <div class="max-w-7xl mx-auto animate-enter">
+                                ${getMainContent()}
+                            </div>
+                        </div>
+                    </main>
+                    
+                    ${state.user.role === 'employee' ? `
+                    <button onclick="navigate('new')" class="md:hidden fixed bottom-6 right-6 w-14 h-14 bg-primary-600 text-white rounded-full shadow-lg shadow-primary-500/40 flex items-center justify-center hover:scale-105 transition-transform z-50">
+                        <i data-lucide="plus" class="w-6 h-6"></i>
+                    </button>` : ''}
+                </div>
+                ${state.selectedComplaint ? renderModal() : ''}
+            `;
+        }
+
+        function getPageTitle() {
+            switch(state.view) {
+                case 'dashboard': return 'Overview';
+                case 'new': return 'File Complaint';
+                case 'complaints': return 'Complaints';
+                case 'knowledge-base': return 'Help Center';
+                default: return 'Overview';
+            }
+        }
+
+        function navBtn(view, icon, label) {
+            const active = state.view === view;
+            return `
+                <button onclick="navigate('${view}')" 
+                    class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 
+                    ${active 
+                        ? 'bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-400' 
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'}">
+                    <i data-lucide="${icon}" class="w-5 h-5 ${active ? 'text-primary-600 dark:text-primary-400' : 'text-slate-400 dark:text-slate-500'}"></i>
+                    ${label}
+                </button>
+            `;
+        }
+
+        function getMainContent() {
+            if (state.view === 'dashboard') return renderDashboard();
+            if (state.view === 'new') return renderNewTicket();
+            if (state.view === 'knowledge-base') return renderKnowledgeBase();
+            return renderTicketList();
+        }
+
+        function renderDashboard() {
+            const visible = getFilteredComplaints(false); 
+            const stats = {
+                total: visible.length,
+                pending: visible.filter(c => c.status === 'Pending').length,
+                resolved: visible.filter(c => ['Resolved', 'Closed'].includes(c.status)).length,
+                critical: visible.filter(c => c.priority === 'Critical' && c.status !== 'Resolved').length
+            };
+
+            const statCard = (label, val, icon, color) => `
+                <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow group">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">${label}</p>
+                            <h3 class="text-3xl font-bold text-slate-800 dark:text-white mt-2 group-hover:scale-105 transition-transform origin-left">${val}</h3>
+                        </div>
+                        <div class="p-3 rounded-xl ${color} bg-opacity-10 dark:bg-opacity-20 group-hover:bg-opacity-20 transition-colors">
+                            <i data-lucide="${icon}" class="w-6 h-6 ${color.replace('bg-', 'text-')}"></i>
+                        </div>
+                    </div>
+                </div>`;
+
+            // Data for Pie Chart
+            const categoryCounts = {};
+            visible.forEach(c => categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1);
+            const totalForChart = visible.length || 1;
+            
+            // Create Conic Gradient for Pie Chart
+            let currentAngle = 0;
+            const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6'];
+            const gradientParts = Object.keys(categoryCounts).map((cat, i) => {
+                const count = categoryCounts[cat];
+                const percentage = (count / totalForChart) * 100;
+                const start = currentAngle;
+                const end = currentAngle + percentage;
+                currentAngle = end;
+                return `${colors[i % colors.length]} ${start}% ${end}%`;
+            });
+            const pieStyle = `background: conic-gradient(${gradientParts.join(', ')});`;
+
+            return `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    ${statCard('Total Complaints', stats.total, 'ticket', 'bg-blue-500 text-blue-500')}
+                    ${statCard('Pending', stats.pending, 'clock', 'bg-amber-500 text-amber-500')}
+                    ${statCard('Resolved', stats.resolved, 'check-circle', 'bg-emerald-500 text-emerald-500')}
+                    ${statCard('Critical', stats.critical, 'alert-triangle', 'bg-rose-500 text-rose-500')}
+                </div>
+
+                <div class="grid lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center">
+                            <h3 class="font-bold text-slate-800 dark:text-white">Recent Activity</h3>
+                            <button onclick="navigate('complaints')" class="text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400">View All</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            ${renderTable(visible.slice(0, 5))}
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6 flex flex-col">
+                        <h3 class="font-bold text-slate-800 dark:text-white mb-6">Distribution by Category</h3>
+                        <div class="flex-1 flex items-center justify-center relative">
+                            <!-- Pie Chart -->
+                            <div class="w-48 h-48 rounded-full shadow-inner relative" style="${pieStyle}">
+                                <div class="absolute inset-0 m-auto w-32 h-32 bg-white dark:bg-slate-900 rounded-full flex items-center justify-center">
+                                    <div class="text-center">
+                                        <span class="text-xs text-slate-400 block">Total</span>
+                                        <span class="text-xl font-bold text-slate-800 dark:text-white">${visible.length}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-6 space-y-2">
+                            ${Object.keys(categoryCounts).map((cat, i) => `
+                                <div class="flex items-center justify-between text-xs">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-2.5 h-2.5 rounded-full" style="background-color: ${colors[i % colors.length]}"></div>
+                                        <span class="text-slate-600 dark:text-slate-400">${cat}</span>
+                                    </div>
+                                    <span class="font-bold text-slate-800 dark:text-white">${categoryCounts[cat]}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderNewTicket() {
+            return `
+                <div class="max-w-3xl mx-auto">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-lg overflow-hidden">
+                        <div class="p-8 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20">
+                            <h2 class="text-xl font-bold text-slate-800 dark:text-white">File New Complaint</h2>
+                            <p class="text-slate-500 dark:text-slate-400 mt-1">Fill in the details below to submit your issue.</p>
+                        </div>
+                        <form onsubmit="submitComplaint(event)" class="p-8 space-y-6">
+                            <div class="grid md:grid-cols-2 gap-6">
+                                <div class="space-y-2">
+                                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Category</label>
+                                    <select name="category" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none transition-all dark:text-white">
+                                        ${CONSTANTS.CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                                    </select>
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Priority</label>
+                                    <select name="priority" class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none transition-all dark:text-white">
+                                        ${CONSTANTS.PRIORITIES.map(p => `<option value="${p}" ${p==='Medium'?'selected':''}>${p}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-2">
+                                <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Subject</label>
+                                <input type="text" name="title" required placeholder="Brief summary of the issue..." 
+                                    class="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none transition-all dark:text-white">
+                            </div>
+
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-300">Description</label>
+                                    <div class="flex gap-2">
+                                        <button type="button" onclick="startDictation()" class="text-xs px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center gap-1.5 font-medium">
+                                            <i data-lucide="mic" class="w-3.5 h-3.5"></i> Voice
+                                        </button>
+                                        <button type="button" id="btn-polish" onclick="polishDescription()" class="ai-sparkle text-xs px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors flex items-center gap-1.5 font-medium">
+                                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i> Polish
+                                        </button>
+                                    </div>
+                                </div>
+                                <textarea name="description" required rows="6" placeholder="Describe the issue in detail..." 
+                                    class="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary-500 outline-none resize-none transition-all dark:text-white leading-relaxed"></textarea>
+                            </div>
+
+                            <div class="flex items-center gap-2 mt-4">
+                                <input type="checkbox" id="anonCheck" class="w-4 h-4 text-primary-600 bg-slate-100 border-slate-300 rounded focus:ring-primary-500">
+                                <label for="anonCheck" class="text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">Submit Anonymously (Hide my name)</label>
+                            </div>
+
+                            <div class="pt-4 flex justify-end gap-3">
+                                <button type="button" onclick="navigate('dashboard')" class="px-6 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl font-medium transition-colors">Cancel</button>
+                                <button type="submit" class="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-medium shadow-lg shadow-primary-500/20 transition-all transform active:scale-95">Submit Complaint</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTicketList() {
+            const visible = getFilteredComplaints();
+            return `
+                <div class="flex flex-col h-[calc(100vh-8rem)]">
+                    <div class="bg-white dark:bg-slate-900 rounded-t-2xl border border-slate-100 dark:border-slate-800 p-4 flex flex-col md:flex-row gap-4 justify-between items-center bg-slate-50/50 dark:bg-slate-800/20">
+                        <!-- Filters -->
+                        <div class="flex flex-1 gap-3 w-full md:w-auto">
+                            <div class="relative flex-1 max-w-sm">
+                                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4"></i>
+                                <input type="text" id="searchInput" onkeyup="render()" placeholder="Search complaints..." 
+                                    class="w-full pl-10 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-white">
+                            </div>
+                            <select onchange="state.filterCategory = this.value; render()" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-white cursor-pointer">
+                                <option value="All">All Categories</option>
+                                ${CONSTANTS.CATEGORIES.map(c => `<option value="${c}" ${state.filterCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
+                            </select>
+                        </div>
+                        
+                        <!-- Tools -->
+                        <div class="flex gap-2">
+                            <div class="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+                                <button onclick="state.viewMode='list'; render()" class="p-1.5 rounded-md transition-all ${state.viewMode==='list'?'bg-white dark:bg-slate-700 shadow-sm text-primary-600':'text-slate-400 hover:text-slate-600'}"><i data-lucide="list" class="w-4 h-4"></i></button>
+                                <button onclick="state.viewMode='board'; render()" class="p-1.5 rounded-md transition-all ${state.viewMode==='board'?'bg-white dark:bg-slate-700 shadow-sm text-primary-600':'text-slate-400 hover:text-slate-600'}"><i data-lucide="kanban" class="w-4 h-4"></i></button>
+                            </div>
+                            ${state.user.role === 'admin' ? `
+                                <button onclick="exportCSV()" class="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors text-sm font-medium">
+                                    <i data-lucide="download" class="w-4 h-4"></i> <span class="hidden md:inline">Export</span>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="flex-1 overflow-auto bg-white dark:bg-slate-900 border-x border-b border-slate-100 dark:border-slate-800 rounded-b-2xl">
+                        ${state.viewMode === 'list' ? renderTable(visible) : renderKanbanBoard(visible)}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTable(complaints) {
+            if (!complaints.length) return `<div class="h-64 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500"><i data-lucide="inbox" class="w-12 h-12 mb-3 opacity-50"></i><p>No complaints found</p></div>`;
+
+            const header = (field, label) => `
+                <th class="px-6 py-4 text-left font-semibold text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider cursor-pointer hover:text-primary-600 dark:hover:text-primary-400 transition-colors" onclick="toggleSort('${field}')">
+                    <div class="flex items-center gap-1">
+                        ${label}
+                        ${state.sort.field === field ? `<i data-lucide="${state.sort.direction === 'asc' ? 'chevron-up' : 'chevron-down'}" class="w-3 h-3"></i>` : ''}
+                    </div>
+                </th>`;
+
+            return `
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10 backdrop-blur-sm">
+                        <tr>
+                            ${header('id', 'ID')}
+                            ${header('title', 'Subject')}
+                            ${header('category', 'Category')}
+                            ${header('priority', 'Priority')}
+                            ${header('status', 'Status')}
+                            ${header('submittedAt', 'Date')}
+                            <th class="px-6 py-4 text-right font-semibold text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                        ${complaints.map(c => `
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group">
+                                <td class="px-6 py-4 font-mono text-slate-500 dark:text-slate-500 text-xs">${c.id}</td>
+                                <td class="px-6 py-4 font-medium text-slate-800 dark:text-slate-200">
+                                    <div class="truncate max-w-[200px]">${c.title}</div>
+                                </td>
+                                <td class="px-6 py-4 text-slate-600 dark:text-slate-400">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300">
+                                        ${c.category}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4">${renderPriority(c.priority)}</td>
+                                <td class="px-6 py-4">${renderStatus(c.status)}</td>
+                                <td class="px-6 py-4 text-slate-500 dark:text-slate-500 text-xs">${new Date(c.submittedAt).toLocaleDateString()}</td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex items-center justify-end gap-2">
+                                        <button onclick="openModal('${c.id}')" class="text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium text-xs px-3 py-1.5 bg-primary-50 dark:bg-primary-900/10 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/30 transition-colors">View Details</button>
+                                        ${state.user.role === 'admin' ? `
+                                        <button onclick="event.stopPropagation(); deleteComplaint('${c.id}')" class="text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-900/20 p-1.5 rounded-lg transition-colors" title="Delete">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>` : ''}
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function renderKanbanBoard(complaints) {
+            const cols = ['Pending', 'In Progress', 'Resolved', 'Closed'];
+            
+            return `
+                <div class="flex gap-4 p-4 h-full overflow-x-auto">
+                    ${cols.map(status => {
+                        const items = complaints.filter(c => c.status === status);
+                        return `
+                            <div class="flex-none w-80 flex flex-col bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800 h-full">
+                                <div class="p-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                                    <span class="font-semibold text-sm text-slate-700 dark:text-slate-300">${status}</span>
+                                    <span class="text-xs bg-white dark:bg-slate-700 px-2 py-0.5 rounded-full text-slate-500">${items.length}</span>
+                                </div>
+                                <div class="p-3 space-y-3 overflow-y-auto kanban-col flex-1">
+                                    ${items.map(c => `
+                                        <div onclick="openModal('${c.id}')" class="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm cursor-pointer hover:shadow-md hover:border-primary-300 dark:hover:border-primary-700 transition-all">
+                                            <div class="flex justify-between items-start mb-2">
+                                                <span class="text-xs font-mono text-slate-400">${c.id}</span>
+                                                ${renderPriority(c.priority)}
+                                            </div>
+                                            <h4 class="font-medium text-sm text-slate-800 dark:text-slate-200 mb-2 line-clamp-2">${c.title}</h4>
+                                            <div class="flex justify-between items-center text-xs text-slate-500">
+                                                <span class="truncate max-w-[100px]">${c.category}</span>
+                                                <span>${new Date(c.submittedAt).toLocaleDateString()}</span>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                    ${items.length === 0 ? '<div class="text-center text-xs text-slate-400 py-4 italic">No tickets</div>' : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderPriority(p) {
+            const colors = { Low: 'text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-400', Medium: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400', High: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20 dark:text-orange-400', Critical: 'text-rose-600 bg-rose-50 dark:bg-rose-900/20 dark:text-rose-400 font-bold' };
+            return `<span class="px-2.5 py-1 rounded-lg text-xs font-medium ${colors[p]} border border-transparent">${p}</span>`;
+        }
+
+        function renderStatus(s) {
+            const icons = { Pending: 'clock', 'In Progress': 'loader', Resolved: 'check-circle', Closed: 'archive' };
+            const colors = { 
+                Pending: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 border-amber-100 dark:border-amber-900/30', 
+                'In Progress': 'text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 border-blue-100 dark:border-blue-900/30', 
+                Resolved: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30', 
+                Closed: 'text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700' 
+            };
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${colors[s]}">
+                <i data-lucide="${icons[s]}" class="w-3 h-3"></i> ${s}
+            </span>`;
+        }
+
+        function renderRating(score) {
+            if(!score) return '';
+            return `<div class="flex text-amber-400 gap-0.5 mt-1">${Array(5).fill(0).map((_,i) => 
+                `<i data-lucide="star" class="w-3 h-3 ${i < score ? 'fill-current' : 'text-slate-300 dark:text-slate-600'}"></i>`
+            ).join('')}</div>`;
+        }
+
+        function rateComplaint(score) {
+            if(state.selectedComplaint) {
+                state.selectedComplaint.rating = score;
+                saveData();
+                render();
+                showToast(`You rated this ${score} stars!`);
+            }
+        }
+
+        function renderModal() {
+            const c = state.selectedComplaint;
+            if (!c) return '';
+            
+            // Check if current user is the owner (even if anonymous, they are the session owner)
+            const isOwner = state.user.role === 'employee' && (c.submittedBy === state.user.name || c.submittedBy === 'Anonymous Student');
+            const isAdmin = state.user.role === 'admin';
+
+            return `
+                <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col border border-slate-200 dark:border-slate-800 animate-enter">
+                        <!-- Header -->
+                        <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between bg-slate-50/50 dark:bg-slate-800/30">
+                            <div>
+                                <div class="flex items-center gap-3 mb-2">
+                                    <span class="font-mono text-xs font-medium px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${c.id}</span>
+                                    ${renderStatus(c.status)}
+                                    ${c.priority === 'Critical' ? '<span class="animate-pulse px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400">CRITICAL</span>' : ''}
+                                </div>
+                                <h2 class="text-xl font-bold text-slate-800 dark:text-white">${c.title}</h2>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${state.user.role === 'admin' ? `
+                                <button onclick="deleteComplaint('${c.id}')" title="Delete Complaint" class="p-2 rounded-lg hover:bg-rose-50 text-rose-500 transition-colors">
+                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                                </button>` : ''}
+                                <button onclick="printTicket('${c.id}')" title="Print Complaint" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors">
+                                    <i data-lucide="printer" class="w-5 h-5"></i>
+                                </button>
+                                <button onclick="closeModal()" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors">
+                                    <i data-lucide="x" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-6 space-y-8">
+                            <!-- Info Grid -->
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                                <div><span class="block text-xs text-slate-500 uppercase tracking-wider font-semibold mb-1">Category</span><span class="text-sm font-medium text-slate-800 dark:text-slate-200">${c.category}</span></div>
+                                <div><span class="block text-xs text-slate-500 uppercase tracking-wider font-semibold mb-1">Priority</span>${renderPriority(c.priority)}</div>
+                                <div><span class="block text-xs text-slate-500 uppercase tracking-wider font-semibold mb-1">Submitted By</span><span class="text-sm font-medium text-slate-800 dark:text-slate-200">${c.submittedBy}</span></div>
+                                <div><span class="block text-xs text-slate-500 uppercase tracking-wider font-semibold mb-1">Date</span><span class="text-sm font-medium text-slate-800 dark:text-slate-200">${new Date(c.submittedAt).toLocaleDateString()}</span></div>
+                            </div>
+
+                            ${c.status === 'Resolved' || c.status === 'Closed' ? `
+                                <div class="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800 text-center">
+                                    <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider block mb-2">Resolution Feedback</span>
+                                    ${c.rating 
+                                        ? renderRating(c.rating) 
+                                        : (isOwner
+                                            ? `<div class="flex justify-center gap-2">
+                                                ${[1,2,3,4,5].map(s => `<button onclick="rateComplaint(${s})" class="p-1 hover:scale-110 transition-transform"><i data-lucide="star" class="w-5 h-5 text-slate-300 hover:text-amber-400 hover:fill-current"></i></button>`).join('')}
+                                               </div><p class="text-xs text-slate-500 mt-1">Rate resolution</p>` 
+                                            : '<span class="text-xs text-slate-400">No rating provided</span>')
+                                    }
+                                </div>
+                            ` : ''}
+
+                            <!-- Description -->
+                            <div>
+                                <div class="flex justify-between items-center mb-3">
+                                    <h4 class="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                                        <i data-lucide="file-text" class="w-4 h-4 text-primary-500"></i> Description
+                                    </h4>
+                                    ${isAdmin ? `
+                                        <button id="btn-analyze" onclick="analyzeComplaint('${c.id}')" class="text-xs px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-300 border border-purple-100 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors flex items-center gap-1.5 font-medium">
+                                            <i data-lucide="brain-circuit" class="w-3.5 h-3.5"></i> AI Analyze
+                                        </button>
+                                    ` : ''}
+                                </div>
+                                <div class="p-5 rounded-xl bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 text-slate-700 dark:text-slate-300 text-sm leading-relaxed shadow-sm">
+                                    ${c.description}
+                                </div>
+                                <div id="ai-analysis-result" class="hidden mt-4 p-5 rounded-xl bg-purple-50/50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-900/30 text-sm text-slate-700 dark:text-slate-300 prose prose-purple prose-sm max-w-none"></div>
+                            </div>
+
+                            <!-- Discussion / Timeline -->
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-800 dark:text-white mb-4 flex items-center gap-2">
+                                    <i data-lucide="message-circle" class="w-4 h-4 text-primary-500"></i> Discussion
+                                </h4>
+                                <div class="space-y-4">
+                                    <!-- Original Post -->
+                                    <div class="flex gap-3">
+                                        <div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                                            ${c.submittedBy.charAt(0)}
+                                        </div>
+                                        <div class="flex-1 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-r-xl rounded-bl-xl border border-slate-100 dark:border-slate-800 text-sm">
+                                            <div class="flex justify-between items-center mb-1">
+                                                <span class="font-bold text-slate-800 dark:text-white">${c.submittedBy}</span>
+                                                <span class="text-xs text-slate-400">${new Date(c.submittedAt).toLocaleDateString()}</span>
+                                            </div>
+                                            <p class="text-slate-600 dark:text-slate-400">Created ticket</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Remarks -->
+                                    ${c.remarks.map(r => {
+                                        const isAdminMsg = r.by.includes('Admin') || r.by.includes('System');
+                                        return `
+                                        <div class="flex gap-3 ${isAdminMsg ? 'flex-row-reverse' : ''}">
+                                            <div class="w-8 h-8 rounded-full ${isAdminMsg ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'} flex items-center justify-center text-xs font-bold shrink-0">
+                                                ${r.by.charAt(0)}
+                                            </div>
+                                            <div class="flex-1 p-3 rounded-xl border text-sm ${isAdminMsg ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800 rounded-tr-none' : 'bg-white dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-tl-none'}">
+                                                <div class="flex justify-between items-center mb-1">
+                                                    <span class="font-bold ${isAdminMsg ? 'text-indigo-800 dark:text-indigo-200' : 'text-slate-800 dark:text-white'}">${r.by}</span>
+                                                    <span class="text-xs text-slate-400">${new Date(r.at).toLocaleString()}</span>
+                                                </div>
+                                                <p class="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">${r.text}</p>
+                                            </div>
+                                        </div>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Footer (Admin or Owner) -->
+                        ${isAdmin || isOwner ? `
+                        <div class="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 space-y-4">
+                            <div class="flex gap-3">
+                                <div class="flex-1 relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i data-lucide="message-square" class="h-4 w-4 text-slate-400"></i>
+                                    </div>
+                                    <input type="text" id="remarkInput" placeholder="Type a reply..." 
+                                        class="w-full pl-10 pr-24 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 outline-none dark:text-white transition-all">
+                                    ${isAdmin ? `
+                                    <button id="btn-draft-reply" onclick="generateResponse('${c.id}')" class="absolute right-2 top-1.5 text-xs px-2 py-1 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-100 transition-colors flex items-center gap-1 font-medium">
+                                        <i data-lucide="wand-2" class="w-3 h-3"></i> AI Draft
+                                    </button>` : ''}
+                                </div>
+                                <button onclick="addRemark()" class="px-4 py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl text-sm font-bold hover:opacity-90 transition-opacity">Send</button>
+                            </div>
+                            
+                            ${isAdmin ? `
+                            <div class="flex flex-wrap items-center justify-between pt-2 gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Status</span>
+                                    <div class="flex gap-1 p-1 bg-slate-200 dark:bg-slate-800 rounded-lg">
+                                        ${CONSTANTS.STATUSES.map(s => `
+                                            <button onclick="updateStatus('${s}')" class="px-2.5 py-1 rounded-md text-xs font-medium transition-all ${c.status === s ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}">${s}</button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Assign</span>
+                                    <select onchange="assignDepartment('${c.id}', this.value)" class="px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs dark:text-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500">
+                                        <option value="">Unassigned</option>
+                                        ${CONSTANTS.DEPARTMENTS.map(d => `<option value="${d}" ${c.assignedTo === d ? 'selected' : ''}>${d}</option>`).join('')}
+                                    </select>
+                                </div>
+
+                                ${c.priority !== 'Critical' ? `
+                                    <button onclick="escalateComplaint('${c.id}')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 border border-rose-100 dark:border-rose-900/30 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors">
+                                        <i data-lucide="alert-triangle" class="w-3 h-3"></i> Escalate
+                                    </button>
+                                ` : ''}
+                            </div>
+                            ` : ''}
+                        </div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Logic Handlers ---
+        function setLoginStep(step) {
+            state.loginStep = step;
+            render();
+        }
+
+        function login(role) {
+            state.user = { role, name: role === 'admin' ? 'Administrator' : 'Student User' };
+            navigate('dashboard');
+        }
+
+        function logout() {
+            state.user = null;
+            state.view = 'login';
+            state.loginStep = 'select';
+            state.sidebarOpen = false;
+            render();
+        }
+
+        function navigate(view) {
+            state.view = view;
+            state.sidebarOpen = false;
+            render();
+        }
+
+        function toggleSidebar() {
+            state.sidebarOpen = !state.sidebarOpen;
+            render();
+        }
+
+        function toggleSort(field) {
+            state.sort.field = field;
+            state.sort.direction = state.sort.direction === 'asc' ? 'desc' : 'asc';
+            render();
+        }
+
+        function submitComplaint(e) {
+            e.preventDefault();
+            const f = e.target;
+            const isAnon = document.getElementById('anonCheck').checked;
+            
+            state.complaints.unshift({
+                id: `CMP-${2400 + state.complaints.length + 1}`,
+                category: f.category.value,
+                priority: f.priority.value,
+                title: f.title.value,
+                description: f.description.value,
+                status: 'Pending',
+                submittedBy: isAnon ? 'Anonymous Student' : state.user.name,
+                submittedAt: new Date().toISOString(),
+                remarks: [],
+                assignedTo: ''
+            });
+            
+            addNotification(`New complaint filed: ${f.title.value}`);
+            saveData();
+            navigate('complaints');
+            showToast('Complaint filed successfully');
+        }
+
+        function updateStatus(s) {
+            if(state.selectedComplaint) {
+                const oldStatus = state.selectedComplaint.status;
+                state.selectedComplaint.status = s;
+                state.selectedComplaint.remarks.push({ 
+                    by: 'System', 
+                    text: `Status changed from ${oldStatus} to ${s}`, 
+                    at: new Date().toISOString() 
+                });
+                addNotification(`Complaint ${state.selectedComplaint.id} updated to ${s}`);
+                saveData();
+                render();
+                showToast(`Status set to ${s}`);
+            }
+        }
+
+        function assignDepartment(id, dept) {
+            const c = state.complaints.find(x => x.id === id);
+            if(c) {
+                c.assignedTo = dept;
+                c.remarks.push({ 
+                    by: 'System', 
+                    text: dept ? `Assigned to ${dept}` : 'Unassigned from department', 
+                    at: new Date().toISOString() 
+                });
+                addNotification(`Complaint ${c.id} assigned to ${dept}`);
+                saveData();
+                render(); // re-render modal to show update
+                showToast(`Assigned to ${dept}`);
+            }
+        }
+
+        function escalateComplaint(id) {
+            const c = state.complaints.find(x => x.id === id);
+            if(confirm('Escalate this complaint to Critical priority?')) {
+                c.priority = 'Critical';
+                c.remarks.push({ by: 'System', text: 'Complaint escalated to Critical priority.', at: new Date().toISOString() });
+                addNotification(`Complaint ${c.id} ESCALATED to Critical`);
+                saveData();
+                render();
+                showToast('Complaint Escalated', 'error');
+            }
+        }
+
+        function addRemark() {
+            const val = document.getElementById('remarkInput').value.trim();
+            if(val && state.selectedComplaint) {
+                // If anonymous ticket owner replies, keep them anonymous in chat
+                let senderName = state.user.name;
+                if (state.selectedComplaint.submittedBy === 'Anonymous Student' && state.user.role === 'employee') {
+                    senderName = 'Anonymous Student';
+                }
+
+                state.selectedComplaint.remarks.push({ by: senderName, text: val, at: new Date().toISOString() });
+                
+                if (state.user.role === 'admin') {
+                    addNotification(`Admin replied to ticket ${state.selectedComplaint.id}`);
+                } else {
+                    addNotification(`New reply on ticket ${state.selectedComplaint.id}`);
+                }
+                
+                saveData();
+                render();
+            }
+        }
+
+        function openModal(id) { state.selectedComplaint = state.complaints.find(c => c.id === id); render(); }
+        function closeModal() { state.selectedComplaint = null; render(); }
+
+        function getFilteredComplaints(applySearch = true) {
+            let list = state.user.role === 'admin' ? state.complaints : state.complaints.filter(c => c.submittedBy === state.user.name || (c.submittedBy === 'Anonymous Student' && state.user.role === 'employee')); // Simplified for demo: employees see all anon tickets in their list or none. Real app would check owner ID.
+            
+            // Filter Category
+            if(state.filterCategory !== 'All') list = list.filter(c => c.category === state.filterCategory);
+
+            // Search
+            if(applySearch) {
+                const term = document.getElementById('searchInput')?.value.toLowerCase();
+                if(term) list = list.filter(c => c.title.toLowerCase().includes(term) || c.id.toLowerCase().includes(term));
+            }
+
+            // Sort
+            return list.sort((a,b) => {
+                let va = a[state.sort.field], vb = b[state.sort.field];
+                if(state.sort.field === 'priority') {
+                    const w = { Low: 1, Medium: 2, High: 3, Critical: 4 };
+                    va = w[va]; vb = w[vb];
+                }
+                if (va < vb) return state.sort.direction === 'asc' ? -1 : 1;
+                if (va > vb) return state.sort.direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+        }
+
+        // Tools
+        function startDictation() {
+            if (!('webkitSpeechRecognition' in window)) return showToast('Browser not supported', 'error');
+            const r = new webkitSpeechRecognition();
+            r.lang = 'en-US';
+            r.onstart = () => showToast('Listening...', 'success');
+            r.onresult = e => {
+                const txt = document.querySelector('textarea[name="description"]');
+                txt.value += (txt.value ? ' ' : '') + e.results[0][0].transcript;
+            };
+            r.start();
+        }
+
+        function exportCSV() {
+            const data = getFilteredComplaints();
+            if(!data.length) return showToast('No data', 'error');
+            const csv = ['ID,Title,Category,Priority,Status,Reporter,Date'].concat(
+                data.map(c => `${c.id},"${c.title.replace(/"/g,'""')}",${c.category},${c.priority},${c.status},${c.submittedBy},${c.submittedAt}`)
+            ).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+            a.download = `complaints_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+
+        function printTicket(id) {
+            const c = state.complaints.find(x => x.id === id);
+            const printArea = document.getElementById('print-area');
+            printArea.innerHTML = `
+                <div style="font-family: sans-serif; padding: 40px; border: 2px solid #000;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 10px;">
+                        <h1 style="margin:0;">Complaint #${c.id}</h1>
+                        <span>${new Date().toLocaleDateString()}</span>
+                    </div>
+                    <h2>${c.title}</h2>
+                    <table style="width:100%; text-align:left; margin-bottom: 20px;">
+                        <tr><th>Category:</th><td>${c.category}</td><th>Priority:</th><td>${c.priority}</td></tr>
+                        <tr><th>Status:</th><td>${c.status}</td><th>Reporter:</th><td>${c.submittedBy}</td></tr>
+                        <tr><th>Assigned To:</th><td>${c.assignedTo || 'Unassigned'}</td><th>Date:</th><td>${new Date(c.submittedAt).toLocaleDateString()}</td></tr>
+                    </table>
+                    <h3>Description</h3>
+                    <p style="background:#f0f0f0; padding: 10px;">${c.description}</p>
+                    <h3>History</h3>
+                    <ul>${c.remarks.map(r => `<li><b>${r.by}:</b> ${r.text} <small>(${new Date(r.at).toLocaleString()})</small></li>`).join('')}</ul>
+                </div>
+            `;
+            window.print();
+        }
+
+        function deleteComplaint(id) {
+            if(confirm('Are you sure you want to delete this complaint? This action cannot be undone.')) {
+                state.complaints = state.complaints.filter(c => c.id !== id);
+                saveData();
+                addNotification(`Complaint ${id} was deleted by Admin`);
+                if(state.selectedComplaint && state.selectedComplaint.id === id) {
+                    closeModal();
+                } else {
+                    render();
+                }
+                showToast('Complaint deleted successfully');
+            }
+        }
+
+        // Init
+        render();
+    </script>
+</body>
+</html>
